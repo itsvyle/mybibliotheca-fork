@@ -283,7 +283,7 @@ class KuzuUserRepository:
     async def get_by_email(self, email: str) -> Optional[Any]:
         """Get a user by email."""
         try:
-            query = "MATCH (u:User {email: $email}) RETURN u"
+            query = "MATCH (u:User) WHERE toLower(u.email) = toLower($email) RETURN u LIMIT 1"
             result = self.safe_manager.execute_query(query, {"email": email})
             result_data = _convert_query_result_to_list(result)
             

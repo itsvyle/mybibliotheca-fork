@@ -34,6 +34,30 @@ An application upgrade alone does not move the database. Keep the existing `data
 
 The `.env.example` file documents the supported settings. Compose defaults connect the application to the bundled PostgreSQL service and Redis. The production Compose file uses `pickles4evaaaa/mybibliotheca:latest`, which always points at the newest stable release, so `docker compose pull` upgrades the app. To stay on a specific version, change the tag to a release such as `3.0.4`. For a memory-constrained host, lower `WORKERS`; PostgreSQL defaults to six workers. The app automatically uses one worker while Kuzu remains active during migration.
 
+### Cloudflare Access proxy authentication
+
+Set `PROXY_AUTH_ENABLED=true` in `.env`, then recreate the app with
+`docker compose up -d`. `PROXY_AUTH_HEADER` selects the HTTP header containing
+the authenticated email; it defaults to
+`Cf-Access-Authenticated-User-Email`.
+
+On each request, the app checks that header. If its email matches the current
+Flask-Login session, that session is reused. Otherwise, the app looks up an
+existing account by email and signs in an active match; it never creates an
+account. An unknown email remains unauthenticated and normal login-required
+behavior applies. The resulting Flask session is used on subsequent requests.
+
+Logging out only clears the app session; because Cloudflare will still send the
+identity header, the next request would sign the user back in. To log out of
+both layers, set `PROXY_AUTH_LOGOUT_URL` to your Cloudflare Access logout URL.
+The app's logout route then clears its session and redirects there to end the
+Access session. If the setting is empty, logout is app-local and the next
+request can sign in again.
+
+This mode trusts the configured header and does not validate Cloudflare's JWT.
+Only enable it when direct access to the app port is blocked and requests can
+reach the app only through a Cloudflare Access-protected route.
+
 ### Update notice
 
 Administrators see a dismissible "New update available" banner when a newer stable release appears on [GitHub releases](https://github.com/pickles4evaaaa/mybibliotheca/releases). The check runs in the background at most every ~6 hours, uses ETag caching to stay within GitHub's unauthenticated limits, fails silently when offline, and sends only a `MyBibliotheca/<version>` User-Agent. Pre-releases are ignored unless the installed version is a pre-release. Set `UPDATE_CHECK_ENABLED=false` to disable it entirely. The app never updates itself.

@@ -61,6 +61,12 @@ if not os.path.exists(flask_sessions_dir):
 class Config:
     # Expose data directory path for other modules
     DATA_DIR = data_dir
+    PROXY_AUTH_ENABLED = os.environ.get('PROXY_AUTH_ENABLED', 'false').strip().lower() == 'true'
+    PROXY_AUTH_HEADER = (
+        os.environ.get('PROXY_AUTH_HEADER', 'Cf-Access-Authenticated-User-Email').strip()
+        or 'Cf-Access-Authenticated-User-Email'
+    )
+    PROXY_AUTH_LOGOUT_URL = os.environ.get('PROXY_AUTH_LOGOUT_URL', '').strip()
     # Security
     SECRET_KEY = os.environ.get('SECRET_KEY')
     if not SECRET_KEY:

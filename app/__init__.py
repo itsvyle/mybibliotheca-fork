@@ -491,6 +491,8 @@ def create_app():
     sess.init_app(app)  # Initialize Flask-Session
     login_manager.init_app(app)
     login_manager.login_view = 'auth.login'  # type: ignore
+    from .proxy_auth import register_proxy_auth
+    register_proxy_auth(app)
 
     # Enable gzip/br compression if available
     try:
