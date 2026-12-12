@@ -5,6 +5,10 @@ FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
+# Numeric runtime UIDs may have no passwd entry; keep Gunicorn's control socket
+# under a writable directory instead of falling back to /.gunicorn.
+ENV HOME=/tmp
+
 # Configure OpenSSL for compatibility with modern Python and enable legacy support
 ENV OPENSSL_CONF=/etc/ssl/openssl.cnf
 ENV OPENSSL_ENABLE_SHA1_SIGNATURES=1
@@ -25,6 +29,7 @@ RUN set -eux; \
             libffi-dev \
             build-essential \
             pkg-config \
+            util-linux \
             postgresql-client \
             tesseract-ocr \
             tesseract-ocr-eng \

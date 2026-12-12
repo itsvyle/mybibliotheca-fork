@@ -39,12 +39,18 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+    # Set PUID/PGID in .env to run without root; the host data directory must
+    # already be writable by this identity.
+    user: "${PUID:-0}:${PGID:-0}"
     volumes:
       # Mount local data directory for migration support, Kuzu database, and backups
       - ./data:/app/data
   # NOTE: Do NOT bind-mount the static directory on macOS.
   # Docker Desktop's osxfs can trigger EDEADLK (Resource deadlock avoided)
     environment:
+      # Keep the entrypoint's configured identity aligned with Compose's user.
+      PUID: ${PUID:-0}
+      PGID: ${PGID:-0}
       # Security - MUST be set via .env file or environment
       SECRET_KEY: "${SECRET_KEY:?Required setting is missing. Run: python3 scripts/setup_docker.py}"
       SECURITY_PASSWORD_SALT: "${SECURITY_PASSWORD_SALT:?Required setting is missing. Run: python3 scripts/setup_docker.py}"

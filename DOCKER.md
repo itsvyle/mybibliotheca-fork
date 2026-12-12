@@ -26,6 +26,22 @@ If Compose reports that `POSTGRES_PASSWORD`, `SECRET_KEY`, or `SECURITY_PASSWORD
 
 If you already have a PostgreSQL data volume, restore the original `POSTGRES_PASSWORD` instead of generating a new one; changing the `.env` value does not change the password stored in that database.
 
+## Run as a non-root user
+
+Compose starts the container directly as the configured `PUID:PGID`; set these
+in `.env` to the numeric user and group IDs that should run the app, for example:
+```dotenv
+PUID=1000
+PGID=1000
+```
+
+These are runtime settings; they do not need to be known when building the
+image. With nonzero IDs, no process in the container starts as root. The
+container cannot change ownership in this mode, so make sure the host's `data/`
+directory is writable by the selected IDs before starting it. For example, on
+Linux, run `sudo chown -R 1000:1000 data` if the IDs are `1000:1000`. With the
+default `PUID=0` and `PGID=0`, the app continues to run as root.
+
 ## Upgrade a Kuzu installation
 
 An application upgrade alone does not move the database. Keep the existing `data/kuzu` directory in place, back up both the complete `data/` directory and PostgreSQL storage, then update the Compose file to the desired release tag and start the stack. Sign in as an administrator, open **Admin → Database Migration**, and complete the backup, PostgreSQL check, migration, and verification steps in order. Keep the Kuzu database and backups until you confirm the migrated library. Read [docs/MIGRATION.md](docs/MIGRATION.md) first.

@@ -8,6 +8,23 @@ echo "  - HOSTNAME: $HOSTNAME"
 echo "  - PWD: $PWD"
 echo "  - USER: $(whoami)"
 
+# PUID/PGID select the application runtime identity. Keep root as the default
+# for compatibility with existing deployments.
+PUID=${PUID:-0}
+PGID=${PGID:-0}
+case "$PUID" in
+    ''|*[!0-9]*)
+        echo "❌ PUID must be a non-negative integer, got '$PUID'" >&2
+        exit 1
+        ;;
+esac
+case "$PGID" in
+    ''|*[!0-9]*)
+        echo "❌ PGID must be a non-negative integer, got '$PGID'" >&2
+        exit 1
+        ;;
+esac
+
 # Generate a secure secret key if not provided
 if [ -z "$SECRET_KEY" ]; then
     echo "⚠️  No SECRET_KEY provided, generating a random one..."
@@ -54,6 +71,14 @@ else:
     print(backend)
 PY
 )
+
+CURRENT_UID=$(id -u)
+CURRENT_GID=$(id -g)
+if [ "$CURRENT_UID" -ne 0 ] && { [ "$PUID" != "$CURRENT_UID" ] || [ "$PGID" != "$CURRENT_GID" ]; }; then
+    echo "❌ Entrypoint needs root to switch to ${PUID}:${PGID}; start it as root or use the current container uid/gid" >&2
+    exit 1
+fi
+
 PENDING_CUTOVER_PATH="$(dirname "$PERSISTENCE_STATE_PATH")/persistence_cutover_pending.json"
 if [ -f "$PENDING_CUTOVER_PATH" ]; then
     ACTIVE_BACKEND="pending_cutover"
@@ -85,11 +110,6 @@ else
     echo "Container created: $(date)" > /app/data/kuzu/.container_marker
     echo "Hostname: $HOSTNAME" >> /app/data/kuzu/.container_marker
 fi
-
-# Ensure proper permissions on data directory
-echo "🔐 Setting permissions on data directory..."
-chown -R 1000:1000 /app/data 2>/dev/null || echo "⚠️  Could not change ownership (running as non-root?)"
-chmod -R 755 /app/data 2>/dev/null || echo "⚠️  Could not change permissions"
 
 # KuzuDB-specific setup
 echo "🗄️  Setting up KuzuDB..."
@@ -219,4 +239,12 @@ export GUNICORN_CMD_ARGS="${GUNICORN_CMD_ARGS} --log-level ${LOG_LEVEL_NORMALIZE
 # Execute the main command with visibility
 echo "🪵 Log level: ${LOG_LEVEL_NORMALIZED} (set via LOG_LEVEL env)"
 echo "🔧 Executing: $@"
+if [ "$CURRENT_UID" -eq 0 ]; then
+    if [ "$PUID" != "0" ] || [ "$PGID" != "0" ]; then
+        echo "🔐 Setting data ownership to ${PUID}:${PGID}..."
+        chown -R "$PUID:$PGID" /app/data
+        chmod -R u+rwX /app/data
+        exec setpriv --reuid "$PUID" --regid "$PGID" --clear-groups -- "$@"
+    fi
+fi
 exec "$@"
